@@ -5,6 +5,7 @@ add_library(droiddeckwayland SHARED
         src/effects_chain.c
         src/npu_sr.c
         src/npu_sr_graph.c
+        src/npu_sr_mtk.c
         ${CMAKE_CURRENT_SOURCE_DIR}/../../../../../tools/upscale/layer/fsr4_qnn.c
         src/cardboard.c
         src/spatialpose.c

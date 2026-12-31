@@ -77,4 +77,15 @@ class HudMetricsParsingTest {
         assertEquals(987_654L, HudMetrics.parseLastLong("Mali-G720 123 987654  "))
         assertNull(HudMetrics.parseLastLong("Mali-G720 r0p0"))
     }
+
+    @Test fun parseGpuClockMhzHandlesMediaTekKhzAboveOneGhzAndHzNodes() {
+        assertEquals(1300, HudMetrics.parseGpuClockMhz(1_300_000L))
+        assertEquals(1300, HudMetrics.parseGpuClockMhz(1_300_000_000L))
+        assertEquals(850, HudMetrics.parseGpuClockMhz(850_000L))
+        assertEquals(950, HudMetrics.parseGpuClockMhz(950L))
+        assertNull(HudMetrics.parseGpuClockMhz(0L))
+        assertNull(HudMetrics.parseGpuClockMhz(-1L))
+        assertNull(HudMetrics.parseGpuClockMhz(null))
+        assertNull(HudMetrics.parseGpuClockMhz(5_000_000_000L))
+    }
 }

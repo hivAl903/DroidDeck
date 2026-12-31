@@ -121,7 +121,7 @@ class UpscaleLogComponent(private val logFile: File, private val since: Long = S
          * Lines of this app's processes about the upscaler or the NPU: the layer's own and those of Qualcomm's FastRPC and
          * QNN libraries in the game process (they log under the game's name). Matched on the message, as logcat's regex is.
          */
-        private const val LAYER_LINES = "QNN|Qnn|HTP|FastRPC|fastrpc|adsprpc|cdsp|rpcmem|NPU|FSR|fsr|SGSR|XeSS"
+        private const val LAYER_LINES = "QNN|Qnn|HTP|FastRPC|fastrpc|adsprpc|cdsp|rpcmem|NPU|Neuron|neuron|NNAPI|nnapi|APU|FSR|fsr|SGSR|XeSS"
 
         /** Status fields that change every frame; the rest make a line only when they change. */
         private val TIMING_KEYS = setOf("gpu_us", "htp_us", "dispatches", "ts_ms")
@@ -143,9 +143,11 @@ class UpscaleLogComponent(private val logFile: File, private val since: Long = S
             fastRpc: Boolean = UpscaleComponent.fastRpcNow(),
             npu: UpscaleComponent.Npu? = UpscaleComponent.npu(model, fastRpc),
             offArch: String? = UpscaleComponent.npuOffArch(model, fastRpc),
+            mtkApu: UpscaleComponent.Npu? = UpscaleComponent.mediatekApu(model),
         ): String {
             val state = when {
                 npu != null -> "ready (${npu.arch}, ${if (npu.systemLibs) "phone's QNN" else "DroidDeck's QNN"})"
+                mtkApu != null -> "ready (${mtkApu.arch}, MediaTek APU scaling filter)"
                 offArch != null -> "switched off ($offArch, no FastRPC)"
                 else -> "none for this chip"
             }

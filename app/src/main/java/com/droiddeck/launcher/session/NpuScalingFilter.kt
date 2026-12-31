@@ -5,8 +5,8 @@ import com.droiddeck.launcher.wayland.WaylandCompositor
 
 /**
  * The NPU scaling filter ([SessionPrefs.UPSCALER_NPU], waylandcomp/src/npu_sr.c). It works on the finished picture, so
- * it needs nothing from the game, only Qualcomm's QNN libraries: the phone's own or the ones [UpscaleComponent]
- * downloads. The compositor scales with FSR 1 until they are here and the graph for the game's size is built.
+ * it needs nothing from the game: Qualcomm's QNN libraries (the phone's own or downloaded by [UpscaleComponent]) or
+ * MediaTek's system Neuron / NNAPI runtime on Dimensity 9300+. The compositor scales with FSR 1 until ready.
  */
 internal object NpuScalingFilter {
     private val NPU_FILES = setOf(UpscaleComponent.Group.NPU)
@@ -20,13 +20,13 @@ internal object NpuScalingFilter {
 
     /** Downloads what [mode] needs, for a filter picked before a session. */
     fun fetch(context: Context, mode: Int) {
-        if (mode == SessionPrefs.UPSCALER_NPU && UpscaleComponent.npu()?.systemLibs == false) {
+        if (mode == SessionPrefs.UPSCALER_NPU && UpscaleComponent.scalingFilterNpu()?.systemLibs == false) {
             UpscaleComponent.ensure(context, NPU_FILES)
         }
     }
 
     private fun prepare(context: Context) {
-        val npu = UpscaleComponent.npu() ?: return folder.withdraw()
+        val npu = UpscaleComponent.scalingFilterNpu() ?: return folder.withdraw()
         val dir = UpscaleNpuCache.fsr4Dir(context)
         val checked = folder.request(dir.absolutePath, npu)
         if (npu.systemLibs) {

@@ -1,9 +1,9 @@
 # NPU scaling filter
 
-"NPU (QuickSRNet)" in **Scaling filter** doubles the finished game picture with a small neural network on the Hexagon
-NPU. It runs in the compositor on what the game has drawn, so it works with any game and API and needs no motion
-vectors. The in-game upscaler (FSR 4 on the NPU, `tools/upscale/layer`) is separate: it needs a game with an upscaler of
-its own.
+"NPU (QuickSRNet)" in **Scaling filter** doubles the finished game picture with a small neural network on the phone's
+NPU (Qualcomm Hexagon via QNN, or MediaTek APU 790 via NeuroPilot Neuron Adapter / NNAPI). It runs in the compositor on
+what the game has drawn, so it works with any game and API and needs no motion vectors. The in-game upscaler (FSR 4 on
+the Hexagon NPU, `tools/upscale/layer`) is separate: it needs a game with an upscaler of its own.
 
 ## The network
 
@@ -25,8 +25,8 @@ scaled down linearly.
 ## When FSR 1 stands in
 
 - until the graph for the game's size is ready: it is built on its own thread once the size has held for 15 frames, and
-  kept in `fsr4/<arch>/quicksrnet_s_x2_<w>x<h>_v4.bin`;
-- while the app downloads the QNN libraries (phones with QNN of their own need no download);
+  kept in `fsr4/<arch>/quicksrnet_s_x2_<w>x<h>_v4.bin` (QNN) or the NNAPI/Neuron compilation cache under `fsr4/`;
+- while the app downloads the QNN libraries (phones with system QNN or MediaTek APU 790 need no download);
 - for HDR, and for pictures above 1920x1200 or below 64 pixels a side;
 - after the NPU failed;
 - while the NPU has not answered. A run gets 50 ms, on a thread of its own, so a stuck NPU delays one frame and never

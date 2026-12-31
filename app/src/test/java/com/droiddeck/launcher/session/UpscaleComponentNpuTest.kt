@@ -31,6 +31,7 @@ class UpscaleComponentNpuTest {
             .filter { it.tagName == "uses-native-library" }
             .associate { it.getAttribute("android:name") to it.getAttribute("android:required") }
         UpscaleComponent.SYSTEM_QNN.forEach { assertEquals(it, "false", asked[it]) }
+        UpscaleComponent.MEDIATEK_NEURON_LIBS.forEach { assertEquals(it, "false", asked[it]) }
     }
 
     @Test fun thePhonesOwnRuntimeNamesItsHtpGeneration() {
@@ -113,5 +114,25 @@ class UpscaleComponentNpuTest {
         assertFalse(UpscaleComponent.npuSwitchedOff("CQ8725S", fastRpc = true))
         // A chip without an NPU these files serve is never "off".
         assertFalse(UpscaleComponent.npuSwitchedOff("SM8450", fastRpc = false))
+    }
+
+    @Test fun dimensity9300PlusUsesMediaTekApu790SystemRuntimeWithoutEnablingQnn() {
+        val (dir, list) = vendor(listOf("libneuronusdk_adapter.mtk.so"))
+        val missingNnapi = File(tmp.root, "missing-nnapi.so")
+        val presentNnapi = tmp.newFile("libneuralnetworks.so")
+        val emptyDir = tmp.newFolder("empty-vendor")
+        val missingList = File(tmp.root, "missing-public.txt")
+
+        assertEquals("apu790", UpscaleComponent.mediatekApuArch("MT6989T", "mt6989", dir, list, missingNnapi))
+        assertEquals("apu790", UpscaleComponent.mediatekApuArch("MT6989W/TCZA", "mt6989", dir, list, missingNnapi))
+        assertEquals("apu790", UpscaleComponent.mediatekApuArch("", "mt6989", emptyDir, missingList, presentNnapi))
+        assertEquals(
+            UpscaleComponent.Npu("apu790", systemLibs = true),
+            UpscaleComponent.mediatekApu("MT6989", "mt6989", dir, list, missingNnapi),
+        )
+        assertNull(UpscaleComponent.mediatekApuArch("MT6989T", "mt6989", emptyDir, missingList, missingNnapi))
+        assertNull(UpscaleComponent.mediatekApuArch("SM8750", "sun", dir, list, presentNnapi))
+        assertNull(UpscaleComponent.npu("MT6989T", fastRpc = false))
+        assertNull(UpscaleComponent.packArch("MT6989T", "mt6989"))
     }
 }

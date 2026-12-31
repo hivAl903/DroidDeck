@@ -40,13 +40,15 @@ class UpscaleLogComponentTest {
             UpscaleLogComponent.npuLine("CQ8725S", true, UpscaleComponent.Npu("v79", systemLibs = false), null))
         assertEquals("NPU check: chip CQ8725S, FastRPC no, NPU switched off (v79, no FastRPC)",
             UpscaleLogComponent.npuLine("CQ8725S", false, null, "v79"))
+        assertEquals("NPU check: chip MT6989T, FastRPC no, NPU ready (apu790, MediaTek APU scaling filter)",
+            UpscaleLogComponent.npuLine("MT6989T", false, null, null, UpscaleComponent.Npu("apu790", systemLibs = true)))
         assertEquals("NPU check: chip ?, FastRPC no, NPU none for this chip", UpscaleLogComponent.npuLine("", false, null, null))
     }
 
     @Test fun theLayerLogTakesThisAppsNpuLinesSinceTheSessionStarted() {
         val command = UpscaleLogComponent.command(1797204804999, 10138)
         assertTrue(command.startsWith("/system/bin/logcat -v threadtime -T 1797204804.999 --uid=10138 --regex="))
-        assertTrue(command.contains("fastrpc") && command.contains("QNN"))
+        assertTrue(command.contains("fastrpc") && command.contains("QNN") && command.contains("Neuron") && command.contains("NNAPI"))
         assertEquals("the regex stays one argument", 7, command.split(' ').size)
     }
 }

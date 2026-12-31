@@ -675,8 +675,10 @@ public class HudMetrics {
         "/sys/kernel/gpu/gpu_clock",
         "/sys/devices/platform/gpusysfs/gpu_clock",
         "/sys/class/misc/mali0/device/clock",
+        "/sys/class/misc/mali0/device/cur_freq",
         "/sys/class/devfreq/gpu/cur_freq",
         "/sys/kernel/ged/hal/current_freqency",
+        "/sys/kernel/ged/hal/current_frequency",
         "/sys/kernel/ged/hal/gpu_clock",
     };
 
@@ -707,15 +709,20 @@ public class HudMetrics {
         return gpuClockPathsCache;
     }
 
+    static Integer parseGpuClockMhz(Long raw) {
+        if (raw == null || raw <= 0) return null;
+        long mhz;
+        // Treat > 10 MHz as Hz so 1+ GHz MediaTek GED kHz readings (e.g. 1300000) stay in kHz.
+        if (raw > 10_000_000L) mhz = raw / 1_000_000L;
+        else if (raw >= 10_000L) mhz = raw / 1_000L;
+        else mhz = raw;
+        return (mhz >= 1 && mhz <= 3000) ? (int) mhz : null;
+    }
+
     public Integer getGpuClockMhz() {
         for (String p : discoverGpuClockPaths()) {
-            Long raw = readLongFromLine(p);
-            if (raw == null || raw <= 0) continue;
-            long mhz;
-            if (raw >= 1_000_000L) mhz = raw / 1_000_000L;
-            else if (raw >= 10_000L) mhz = raw / 1_000L;
-            else mhz = raw;
-            if (mhz >= 1 && mhz <= 3000) return (int) mhz;
+            Integer mhz = parseGpuClockMhz(readLongFromLine(p));
+            if (mhz != null) return mhz;
         }
         return null;
     }

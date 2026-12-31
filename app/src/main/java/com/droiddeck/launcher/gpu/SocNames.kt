@@ -20,17 +20,20 @@ object SocNames {
         "SDM730" to "Snapdragon 730", "SDM730G" to "Snapdragon 730G",
         // Handheld parts: AYANEO Pocket FIT (SG8350P), Retroid Pocket Duo (CQ7790S), AYN Odin 3 Portal (CQ8725S).
         "SG8350P" to "Snapdragon G3 Gen 3", "CQ7790S" to "Dragonwing Q-7790", "CQ8725S" to "Dragonwing Q-8750",
+        "MT6989" to "Dimensity 9300/9300+", "MT6989W" to "Dimensity 9300/9300+",
+        "MT6989T" to "Dimensity 9300+", "MT6989W/TCZA" to "Dimensity 9300+",
     )
 
     private val PLATFORMS = mapOf(
         "msmnile" to "Snapdragon 855/860", "kona" to "Snapdragon 865/870", "lahaina" to "Snapdragon 888",
         "taro" to "Snapdragon 8 Gen 1", "cape" to "Snapdragon 8+ Gen 1", "kalama" to "Snapdragon 8 Gen 2",
         "pineapple" to "Snapdragon 8 Gen 3", "sun" to "Snapdragon 8 Elite", "canoe" to "Snapdragon 8 Elite Gen 5",
+        "mt6989" to "Dimensity 9300/9300+",
     )
 
     fun model(prop: (String) -> String = GpuInfo::systemProperty): String {
         val sdk = if (Build.VERSION.SDK_INT >= 31) Build.SOC_MODEL.takeIf { it != Build.UNKNOWN }.orEmpty() else ""
-        return listOf(prop("ro.soc.model"), prop("ro.vendor.qti.soc_model"), sdk, prop("ro.fota.platform"))
+        return listOf(prop("ro.soc.model"), prop("ro.vendor.qti.soc_model"), sdk, prop("ro.vendor.soc.model.part_name"), prop("ro.fota.platform"))
             .map { it.trim() }
             .firstOrNull { it.isNotEmpty() && !it.equals(Build.UNKNOWN, ignoreCase = true) && !Regex("(?i)^msm_\\d").containsMatchIn(it) }
             .orEmpty()
@@ -39,7 +42,7 @@ object SocNames {
     internal fun normalizedModel(model: String): String = model.trim().uppercase().removePrefix("QTI ").trim()
 
     /**
-     * The exact model's name; the board platform's family only for an empty model or a phone "SM" part, since
+     * The exact model's name; the board platform's family only for an empty model or a phone "SM"/"MT" part, since
      * different chips share a platform (the Retroid Pocket Duo's CQ7790S and the Snapdragon 8 Elite are both "sun").
      */
     fun name(model: String, platform: String = GpuInfo.systemProperty("ro.board.platform")): String? {
@@ -47,13 +50,17 @@ object SocNames {
         MODELS[m]?.let { return it }
         // From 8 Gen 2 on, -AC is the "for Galaxy" bin of the same chip; other suffixes are different chips.
         MODELS[m.removeSuffix("-AC")]?.let { return it }
-        if (m.isNotEmpty() && !m.startsWith("SM")) return null
+        MODELS[m.substringBefore('/')]?.let { return it }
+        if (m.isNotEmpty() && !m.startsWith("SM") && !m.startsWith("MT")) return null
         return PLATFORMS[platform.lowercase()]?.let { "$it family" }
     }
 
     // Without label's platform-family guess: a rebadged chip such as the Duo's CQ7790S reports a platform it is not.
-    fun plainName(model: String = model(), maker: String = manufacturer()): String =
-        MODELS[normalizedModel(model)]?.let { "$it ($model)" } ?: "$maker $model".trim()
+    fun plainName(model: String = model(), maker: String = manufacturer()): String {
+        val m = normalizedModel(model)
+        val known = MODELS[m] ?: MODELS[m.substringBefore('/')]
+        return known?.let { "$it ($model)" } ?: "$maker $model".trim()
+    }
 
     private fun manufacturer(): String =
         if (Build.VERSION.SDK_INT >= 31) Build.SOC_MANUFACTURER.takeIf { it != Build.UNKNOWN }.orEmpty() else ""

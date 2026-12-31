@@ -261,6 +261,48 @@ object UpscaleComponent {
         return packArch(model, platform())?.let { Npu(it, systemLibs = false) }
     }
 
+    internal val MEDIATEK_NEURON_LIBS = listOf(
+        "libneuronusdk_adapter.10.mtk.so",
+        "libneuronusdk_adapter.9.mtk.so",
+        "libneuronusdk_adapter.8.mtk.so",
+        "libneuronusdk_adapter.mtk.so",
+        "libneuron_adapter_mgvi.so",
+    )
+    private val MEDIATEK_APU_MODELS = setOf("MT6989", "MT6989T", "MT6989W")
+    private val MEDIATEK_APU_PLATFORMS = mapOf("mt6989" to "apu790")
+
+    internal fun mediatekApuArch(
+        model: String,
+        platform: String,
+        libDir: File = File("/vendor/lib64"),
+        publicList: File = File("/vendor/etc/public.libraries.txt"),
+        nnapiLib: File = File("/system/lib64/libneuralnetworks.so"),
+    ): String? {
+        val soc = SocNames.normalizedModel(model).substringBefore('/')
+        val arch = when {
+            soc in MEDIATEK_APU_MODELS -> "apu790"
+            soc.isEmpty() -> MEDIATEK_APU_PLATFORMS[platform.lowercase()]
+            else -> null
+        } ?: return null
+        val listed = runCatching {
+            publicList.readLines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.map { it.substringBefore(' ') }.toSet()
+        }.getOrDefault(emptySet())
+        val hasNeuron = MEDIATEK_NEURON_LIBS.any { it in listed && File(libDir, it).isFile }
+        return if (hasNeuron || nnapiLib.isFile) arch else null
+    }
+
+    fun mediatekApu(
+        model: String = SocNames.model(),
+        platform: String = platform(),
+        libDir: File = File("/vendor/lib64"),
+        publicList: File = File("/vendor/etc/public.libraries.txt"),
+        nnapiLib: File = File("/system/lib64/libneuralnetworks.so"),
+    ): Npu? = mediatekApuArch(model, platform, libDir, publicList, nnapiLib)?.let { Npu(it, systemLibs = true) }
+
+    /** NPU usable by the compositor QuickSRNet scaling filter (Hexagon QNN or MediaTek APU 790). */
+    fun scalingFilterNpu(model: String = SocNames.model(), fastRpc: Boolean = fastRpcNow()): Npu? =
+        npu(model, fastRpc) ?: mediatekApu(model)
+
     fun npuArch(model: String = SocNames.model()): String? = npu(model)?.arch
 
     /** The chip has an NPU these files serve but it is switched off now (the Odin 3 Portal at stock). */
