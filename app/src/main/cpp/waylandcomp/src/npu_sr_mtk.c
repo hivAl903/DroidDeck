@@ -264,6 +264,8 @@ static int bind_nnapi_symbols(void *lib, struct mtk_api *api) {
     return 1;
 }
 
+extern void droiddeck_log(const char *tag, const char *fmt, ...) __attribute__((weak));
+
 static void load_neuron_locked(void) {
 #ifdef NPU_SR_MTK_TESTING
     const char *candidates[2] = {g_test_neuron_lib[0] ? g_test_neuron_lib : NULL, NULL};
@@ -274,6 +276,7 @@ static void load_neuron_locked(void) {
         "libneuronusdk_adapter.8.mtk.so",
         "libneuronusdk_adapter.mtk.so",
         "libneuron_adapter_mgvi.so",
+        "libneuron_adapter.so",
         NULL,
     };
 #endif
@@ -287,6 +290,7 @@ static void load_neuron_locked(void) {
             api.name = "MediaTek Neuron";
             api.lib = lib;
             g_neuron = api;
+            if (droiddeck_log) droiddeck_log("effects", "NPU upscaler: loaded %s", candidates[i]);
             return;
         }
         dlclose(lib);
@@ -296,11 +300,11 @@ static void load_neuron_locked(void) {
 static void load_nnapi_locked(void) {
 #ifdef NPU_SR_MTK_TESTING
     if (!g_test_nnapi_lib[0]) return;
-    const char *path = g_test_nnapi_lib;
+    void *lib = dlopen(g_test_nnapi_lib, RTLD_NOW | RTLD_LOCAL);
 #else
-    const char *path = "libneuralnetworks.so";
+    void *lib = dlopen("libneuralnetworks.so", RTLD_NOW | RTLD_LOCAL);
+    if (!lib) lib = dlopen("/apex/com.android.neuralnetworks/lib64/libneuralnetworks.so", RTLD_NOW | RTLD_LOCAL);
 #endif
-    void *lib = dlopen(path, RTLD_NOW | RTLD_LOCAL);
     if (!lib) return;
     struct mtk_api api = {0};
     if (!bind_nnapi_symbols(lib, &api)) {
@@ -313,6 +317,7 @@ static void load_nnapi_locked(void) {
         return;
     }
     void *picked = NULL;
+    const char *picked_name = NULL;
     for (uint32_t i = 0; i < count; i++) {
         void *dev = NULL;
         const char *name = NULL;
@@ -320,15 +325,17 @@ static void load_nnapi_locked(void) {
         if (api.get_device(i, &dev) != MTK_NO_ERROR || !dev) continue;
         if (api.device_get_type(dev, &type) != MTK_NO_ERROR) continue;
         if (api.device_get_name(dev, &name) != MTK_NO_ERROR) continue;
-        if (is_mtk_nnapi_accelerator(name, type)) {
+        if (droiddeck_log) droiddeck_log("effects", "NPU upscaler: NNAPI device[%u]=%s type=%d", i, name ? name : "?", type);
+        if (!picked && is_mtk_nnapi_accelerator(name, type)) {
             picked = dev;
-            break;
+            picked_name = name;
         }
     }
     if (!picked) {
         dlclose(lib);
         return;
     }
+    if (droiddeck_log) droiddeck_log("effects", "NPU upscaler: selected NNAPI device %s", picked_name ? picked_name : "?");
     api.loaded = 1;
     api.is_neuron = 0;
     api.name = "MediaTek NNAPI";

@@ -267,9 +267,11 @@ object UpscaleComponent {
         "libneuronusdk_adapter.8.mtk.so",
         "libneuronusdk_adapter.mtk.so",
         "libneuron_adapter_mgvi.so",
+        "libneuron_adapter.so",
     )
     private val MEDIATEK_APU_MODELS = setOf("MT6989", "MT6989T", "MT6989W")
     private val MEDIATEK_APU_PLATFORMS = mapOf("mt6989" to "apu790")
+    private val DEFAULT_APEX_NNAPI = File("/apex/com.android.neuralnetworks/lib64/libneuralnetworks.so")
 
     internal fun mediatekApuArch(
         model: String,
@@ -277,6 +279,8 @@ object UpscaleComponent {
         libDir: File = File("/vendor/lib64"),
         publicList: File = File("/vendor/etc/public.libraries.txt"),
         nnapiLib: File = File("/system/lib64/libneuralnetworks.so"),
+        apexNnapiLib: File = DEFAULT_APEX_NNAPI,
+        canLoadNnapi: () -> Boolean = { runCatching { System.loadLibrary("neuralnetworks"); true }.getOrDefault(false) },
     ): String? {
         val soc = SocNames.normalizedModel(model).substringBefore('/')
         val arch = when {
@@ -284,11 +288,21 @@ object UpscaleComponent {
             soc.isEmpty() -> MEDIATEK_APU_PLATFORMS[platform.lowercase()]
             else -> null
         } ?: return null
-        val listed = runCatching {
-            publicList.readLines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.map { it.substringBefore(' ') }.toSet()
-        }.getOrDefault(emptySet())
+        val listFiles = buildList {
+            add(publicList)
+            if (publicList.name == "public.libraries.txt") {
+                publicList.parentFile?.listFiles { f ->
+                    f.isFile && f.name.startsWith("public.libraries-") && f.name.endsWith(".txt")
+                }?.forEach(::add)
+            }
+        }
+        val listed = listFiles.flatMap { file ->
+            runCatching {
+                file.readLines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.map { it.substringBefore(' ') }
+            }.getOrDefault(emptyList())
+        }.toSet()
         val hasNeuron = MEDIATEK_NEURON_LIBS.any { it in listed && File(libDir, it).isFile }
-        return if (hasNeuron || nnapiLib.isFile) arch else null
+        return if (hasNeuron || nnapiLib.isFile || apexNnapiLib.isFile || canLoadNnapi()) arch else null
     }
 
     fun mediatekApu(
@@ -297,7 +311,8 @@ object UpscaleComponent {
         libDir: File = File("/vendor/lib64"),
         publicList: File = File("/vendor/etc/public.libraries.txt"),
         nnapiLib: File = File("/system/lib64/libneuralnetworks.so"),
-    ): Npu? = mediatekApuArch(model, platform, libDir, publicList, nnapiLib)?.let { Npu(it, systemLibs = true) }
+        apexNnapiLib: File = DEFAULT_APEX_NNAPI,
+    ): Npu? = mediatekApuArch(model, platform, libDir, publicList, nnapiLib, apexNnapiLib)?.let { Npu(it, systemLibs = true) }
 
     /** NPU usable by the compositor QuickSRNet scaling filter (Hexagon QNN or MediaTek APU 790). */
     fun scalingFilterNpu(model: String = SocNames.model(), fastRpc: Boolean = fastRpcNow()): Npu? =

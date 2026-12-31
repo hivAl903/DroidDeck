@@ -119,19 +119,29 @@ class UpscaleComponentNpuTest {
     @Test fun dimensity9300PlusUsesMediaTekApu790SystemRuntimeWithoutEnablingQnn() {
         val (dir, list) = vendor(listOf("libneuronusdk_adapter.mtk.so"))
         val missingNnapi = File(tmp.root, "missing-nnapi.so")
+        val missingApex = File(tmp.root, "missing-apex-nnapi.so")
         val presentNnapi = tmp.newFile("libneuralnetworks.so")
+        val presentApex = tmp.newFile("apex-libneuralnetworks.so")
         val emptyDir = tmp.newFolder("empty-vendor")
         val missingList = File(tmp.root, "missing-public.txt")
 
-        assertEquals("apu790", UpscaleComponent.mediatekApuArch("MT6989T", "mt6989", dir, list, missingNnapi))
-        assertEquals("apu790", UpscaleComponent.mediatekApuArch("MT6989W/TCZA", "mt6989", dir, list, missingNnapi))
-        assertEquals("apu790", UpscaleComponent.mediatekApuArch("", "mt6989", emptyDir, missingList, presentNnapi))
+        assertEquals("apu790", UpscaleComponent.mediatekApuArch("MT6989T", "mt6989", dir, list, missingNnapi, missingApex))
+        assertEquals("apu790", UpscaleComponent.mediatekApuArch("MT6989W/TCZA", "mt6989", dir, list, missingNnapi, missingApex))
+        assertEquals("apu790", UpscaleComponent.mediatekApuArch("", "mt6989", emptyDir, missingList, presentNnapi, missingApex))
+        assertEquals("apu790", UpscaleComponent.mediatekApuArch("MT6989", "mt6989", emptyDir, missingList, missingNnapi, presentApex))
+        val splitEtc = tmp.newFolder("split-etc")
+        File(splitEtc, "public.libraries-mtk.txt").writeText("libneuron_adapter.so\n")
+        val splitLib = tmp.newFolder("split-lib").also { File(it, "libneuron_adapter.so").writeText("") }
+        assertEquals(
+            "apu790",
+            UpscaleComponent.mediatekApuArch("MT6989", "mt6989", splitLib, File(splitEtc, "public.libraries.txt"), missingNnapi, missingApex),
+        )
         assertEquals(
             UpscaleComponent.Npu("apu790", systemLibs = true),
-            UpscaleComponent.mediatekApu("MT6989", "mt6989", dir, list, missingNnapi),
+            UpscaleComponent.mediatekApu("MT6989", "mt6989", dir, list, missingNnapi, missingApex),
         )
-        assertNull(UpscaleComponent.mediatekApuArch("MT6989T", "mt6989", emptyDir, missingList, missingNnapi))
-        assertNull(UpscaleComponent.mediatekApuArch("SM8750", "sun", dir, list, presentNnapi))
+        assertNull(UpscaleComponent.mediatekApuArch("MT6989T", "mt6989", emptyDir, missingList, missingNnapi, missingApex))
+        assertNull(UpscaleComponent.mediatekApuArch("SM8750", "sun", dir, list, presentNnapi, presentApex))
         assertNull(UpscaleComponent.npu("MT6989T", fastRpc = false))
         assertNull(UpscaleComponent.packArch("MT6989T", "mt6989"))
     }
