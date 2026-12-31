@@ -148,6 +148,28 @@ AHardwareBuffer *npu_sr_mtk_ahb(const npu_sr_mtk *ctx) {
     return ctx ? ctx->ahb : NULL;
 }
 
+/* Android native_handle_t ABI: version, numFds, numInts, followed by numFds file descriptors. */
+struct mtk_native_handle {
+    int version;
+    int num_fds;
+    int num_ints;
+    int data[1];
+};
+
+int npu_sr_mtk_dmabuf_fd(const npu_sr_mtk *ctx) {
+    if (!ctx || !ctx->ahb) return -1;
+    typedef const struct mtk_native_handle *(*get_handle_fn)(const AHardwareBuffer *);
+    static get_handle_fn get_handle;
+    static int looked_up;
+    if (!looked_up) {
+        *(void **)(&get_handle) = dlsym(RTLD_DEFAULT, "AHardwareBuffer_getNativeHandle");
+        looked_up = 1;
+    }
+    if (!get_handle) return -1;
+    const struct mtk_native_handle *h = get_handle(ctx->ahb);
+    return (h && h->num_fds > 0 && h->data[0] >= 0) ? h->data[0] : -1;
+}
+
 static uint64_t in_size(int w, int h) { return PAGE_ALIGN((uint64_t)w * (uint64_t)h * 4u); }
 static uint64_t out_size(int w, int h) { return PAGE_ALIGN((uint64_t)w * (uint64_t)h * 16u); }
 
@@ -170,7 +192,8 @@ static int is_mtk_nnapi_accelerator(const char *name, int32_t type) {
     if (!name || type != MTK_DEVICE_ACCELERATOR) return 0;
     if (str_contains_ci(name, "nnapi-reference")) return 0;
     return str_contains_ci(name, "neuron") || str_contains_ci(name, "mtk") ||
-           str_contains_ci(name, "mdla") || str_contains_ci(name, "apu");
+           str_contains_ci(name, "mediatek") || str_contains_ci(name, "mdla") ||
+           str_contains_ci(name, "apu");
 }
 
 #define LOAD_REQ(lib, dst, sym)                 \

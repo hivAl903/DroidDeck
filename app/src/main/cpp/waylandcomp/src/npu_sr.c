@@ -30,6 +30,7 @@ extern npu_sr_mtk *npu_sr_mtk_init(const char *cache_dir, int w, int h) __attrib
 extern int npu_sr_mtk_exec(npu_sr_mtk *ctx, uint64_t in_bytes, uint64_t out_offset, uint64_t out_bytes, double *out_ms)
     __attribute__((weak));
 extern AHardwareBuffer *npu_sr_mtk_ahb(const npu_sr_mtk *ctx) __attribute__((weak));
+extern int npu_sr_mtk_dmabuf_fd(const npu_sr_mtk *ctx) __attribute__((weak));
 extern void npu_sr_mtk_free(npu_sr_mtk *ctx) __attribute__((weak));
 extern const char *npu_sr_mtk_last_error(void) __attribute__((weak));
 extern const char *npu_sr_mtk_backend_name(const npu_sr_mtk *ctx) __attribute__((weak));
@@ -566,7 +567,9 @@ static int import_graph(VkDevice dev, const VkPhysicalDeviceMemoryProperties *mp
     AHardwareBuffer *ahb = g_graph->mtk ? npu_sr_mtk_ahb(g_graph->mtk) : wl_fsr4_qnn_ahb(g_graph->qnn);
     if (import_ahb(dev, mp, ahb, size) != 0) {
         npu_sr_release(dev);
-        const int dmabuf_fd = g_graph->mtk ? -1 : wl_fsr4_qnn_dmabuf_fd(g_graph->qnn);
+        const int dmabuf_fd = g_graph->mtk
+                                  ? (npu_sr_mtk_dmabuf_fd ? npu_sr_mtk_dmabuf_fd(g_graph->mtk) : -1)
+                                  : wl_fsr4_qnn_dmabuf_fd(g_graph->qnn);
         if (import_dmabuf(dev, mp, dmabuf_fd, size) != 0) {
             npu_sr_release(dev);
             g_failed_w = g_w;

@@ -11,6 +11,7 @@ int npu_sr_mtk_available(void);
 npu_sr_mtk *npu_sr_mtk_init(const char *cache_dir, int w, int h);
 int npu_sr_mtk_exec(npu_sr_mtk *ctx, uint64_t in_bytes, uint64_t out_offset, uint64_t out_bytes, double *out_ms);
 AHardwareBuffer *npu_sr_mtk_ahb(const npu_sr_mtk *ctx);
+int npu_sr_mtk_dmabuf_fd(const npu_sr_mtk *ctx);
 void npu_sr_mtk_free(npu_sr_mtk *ctx);
 const char *npu_sr_mtk_last_error(void);
 const char *npu_sr_mtk_backend_name(const npu_sr_mtk *ctx);

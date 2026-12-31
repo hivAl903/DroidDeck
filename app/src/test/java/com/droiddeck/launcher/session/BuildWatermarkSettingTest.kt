@@ -34,7 +34,7 @@ class BuildWatermarkSettingTest {
 
     @Before fun clear() {
         BuildWatermark.lineProvider = {
-            BuildWatermark.lines(pr = 1234, ci = true, commit = "abcdef0123", title = "Test build", branch = "")
+            listOf("TEST | abcdef0", "Test build")
         }
         listOf("build-watermark", "build-watermark.new", "build-watermark.bak", "build-watermark.lock").forEach {
             File(context.filesDir, it).delete()

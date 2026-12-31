@@ -39,7 +39,8 @@ object SocNames {
             .orEmpty()
     }
 
-    internal fun normalizedModel(model: String): String = model.trim().uppercase().removePrefix("QTI ").trim()
+    internal fun normalizedModel(model: String): String =
+        model.trim().uppercase().removePrefix("QTI ").removePrefix("MEDIATEK ").trim()
 
     /**
      * The exact model's name; the board platform's family only for an empty model or a phone "SM"/"MT" part, since

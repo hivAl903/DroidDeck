@@ -87,7 +87,7 @@ private enum class NpuFilter { ALL, ACTIVE, OFF }
 /** The NPU now: usable, switched off for now (the Odin 3 Portal at stock), or none these files serve. */
 private enum class NpuState { READY, OFF, NONE }
 
-private data class NpuInfo(val state: NpuState, val arch: String?, val chip: String, val device: String)
+private data class NpuInfo(val state: NpuState, val arch: String?, val chip: String, val device: String, val mtkApu: String? = null)
 
 /** "AYN Odin3 Portal": maker and model, the maker left out when the model already starts with it. */
 private fun deviceName(): String {
@@ -97,11 +97,15 @@ private fun deviceName(): String {
     return (if (maker.length <= 3) maker.uppercase() else maker.replaceFirstChar { it.titlecase() }) + " " + model
 }
 
+internal fun mediatekApuLabel(arch: String): String =
+    if (arch.equals("apu790", ignoreCase = true)) "MediaTek APU 790" else "MediaTek $arch"
+
 private fun readNpuInfo(): NpuInfo {
     val on = runCatching { UpscaleComponent.npuArch() }.getOrNull()
     val off = if (on == null) runCatching { UpscaleComponent.npuOffArch() }.getOrNull() else null
+    val mtkApu = if (on == null && off == null) runCatching { UpscaleComponent.mediatekApu()?.arch }.getOrNull() else null
     val chip = runCatching { com.droiddeck.launcher.gpu.SocNames.label() }.getOrDefault("")
-    return NpuInfo(if (on != null) NpuState.READY else if (off != null) NpuState.OFF else NpuState.NONE, on ?: off, chip, deviceName())
+    return NpuInfo(if (on != null) NpuState.READY else if (off != null) NpuState.OFF else NpuState.NONE, on ?: off, chip, deviceName(), mtkApu)
 }
 
 /** The Proton a game starts with, by its shown name, and whether that is the default (the game has no pick). */
@@ -409,13 +413,17 @@ private fun NpuOverview(
                             Text(it, fontSize = 13.sp, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         Text(
-                            npu?.arch?.let { stringResource(R.string.npu_hexagon, it) } ?: stringResource(R.string.npu_no_npu),
+                            npu?.arch?.let { stringResource(R.string.npu_hexagon, it) }
+                                ?: npu?.mtkApu?.let(::mediatekApuLabel)
+                                ?: stringResource(R.string.npu_no_npu),
                             fontSize = 13.sp, color = colors.onSurfaceVariant, maxLines = 1,
                         )
                     }
                 }
                 Box(Modifier.fillMaxWidth().height(1.dp).background(pal.line))
-                SettingsRow(stringResource(R.string.npu_status), null) { NpuStatePill(state) }
+                SettingsRow(stringResource(R.string.npu_status), null) {
+                    NpuStatePill(if (state == NpuState.NONE && npu?.mtkApu != null) NpuState.READY else state)
+                }
                 FilesRows(defaultEngine, state)
             }
         },
