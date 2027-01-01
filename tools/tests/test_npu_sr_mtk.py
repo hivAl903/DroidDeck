@@ -220,11 +220,37 @@ static int common_exec_compute(void *ve) {
 '''
 
 MOCK_NEURON_C = MOCK_COMMON + r'''
+typedef struct {
+    uint32_t channelDim;
+    uint32_t scaleCount;
+    const float *scales;
+    uint32_t zeroPointCount;
+    const int32_t *zeroPoints;
+} PerChannel;
+
+struct MockAhbHeader {
+    uint64_t bytes;
+    uint32_t format;
+    uint64_t usage;
+};
+
 int NeuronModel_create(void **m) { return common_model_create(m); }
 void NeuronModel_free(void *m) { common_model_free(m); }
 int NeuronModel_addOperand(void *m, const OperandType *t) { return common_model_add_operand(m, t); }
 int NeuronModel_setOperandValue(void *m, int32_t i, const void *b, size_t l) { return common_model_set_value(m, i, b, l); }
-int NeuronModel_setOperandSymmPerChannelQuantParams(void *m, int32_t i, const SymmPerChannel *p) { return common_model_set_per_ch(m, i, p); }
+int NeuronModel_setOperandSymmPerChannelQuantParams(void *m, int32_t i, const SymmPerChannel *p) {
+    const char *fail = getenv("MOCK_NEURON_FAIL_SYMM_PC");
+    if (fail && strcmp(fail, "1") == 0) return 4;
+    return common_model_set_per_ch(m, i, p);
+}
+int NeuronModel_setOperandPerChannelQuantParams(void *m, int32_t i, const PerChannel *p) {
+    if (!p || p->zeroPointCount != p->scaleCount || !p->zeroPoints) return 4;
+    for (uint32_t k = 0; k < p->zeroPointCount; k++) {
+        if (p->zeroPoints[k] != 0) return 4;
+    }
+    const SymmPerChannel sp = {.channelDim = p->channelDim, .scaleCount = p->scaleCount, .scales = p->scales};
+    return common_model_set_per_ch(m, i, &sp);
+}
 int NeuronModel_addOperation(void *m, int32_t t, uint32_t ic, const uint32_t *in, uint32_t oc, const uint32_t *out) { return common_model_add_op(m, t, ic, in, oc, out); }
 int NeuronModel_identifyInputsAndOutputs(void *m, uint32_t ic, const uint32_t *in, uint32_t oc, const uint32_t *out) { return common_model_io(m, ic, in, oc, out); }
 int NeuronModel_finish(void *m) { return common_model_finish(m); }
@@ -246,7 +272,14 @@ int NeuronCompilation_finish(void *vc) {
     c->finished = 1;
     return 0;
 }
-int NeuronMemory_createFromAHardwareBuffer(const void *ahb, void **out) { return common_mem_create(ahb, out); }
+int NeuronMemory_createFromAHardwareBuffer(const void *ahb, void **out) {
+    const char *reject = getenv("MOCK_NEURON_REJECT_GPU_AHB");
+    if (reject && strcmp(reject, "1") == 0 && ahb) {
+        const struct MockAhbHeader *h = ahb;
+        if (h->usage & (1ULL << 24)) return 4;
+    }
+    return common_mem_create(ahb, out);
+}
 void NeuronMemory_free(void *m) { common_mem_free(m); }
 int NeuronExecution_create(void *c, void **out) { return common_exec_create(c, out); }
 void NeuronExecution_free(void *e) { common_exec_free(e); }

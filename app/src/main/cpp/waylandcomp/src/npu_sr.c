@@ -306,7 +306,10 @@ static void run_graph(void) {
                 g_failed_w = w;
                 g_failed_h = h;
             }
-            droiddeck_log("error", "NPU upscaler: a run failed; FSR instead");
+            if (is_mtk && npu_sr_mtk_last_error)
+                droiddeck_log("error", "NPU upscaler: a run failed (%s); FSR instead", npu_sr_mtk_last_error());
+            else
+                droiddeck_log("error", "NPU upscaler: a run failed; FSR instead");
         } else if (g_run_late) {
             droiddeck_log("effects", "NPU upscaler: the NPU answered after %.0f ms", ms_between(&t0, &t1));
         }

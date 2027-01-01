@@ -142,6 +142,19 @@ int main(int argc, char **argv) {
     npu_sr_mtk_free(ctx);
     CHECK(g_ahb_live == 0, "AHardwareBuffer leaked after NNAPI-only free");
 
+    /* 5. Neuron per-channel quant fallback + AHB retry without GPU_DATA_BUFFER. */
+    setenv("MOCK_NEURON_FAIL_COMPILE", "0", 1);
+    setenv("MOCK_NEURON_FAIL_SYMM_PC", "1", 1);
+    setenv("MOCK_NEURON_REJECT_GPU_AHB", "1", 1);
+    setenv("MOCK_NNAPI_HAS_MTK", "0", 1);
+    npu_sr_mtk_set_test_libs(neuron_so, nnapi_so);
+    ctx = npu_sr_mtk_init("/tmp", 96, 54);
+    CHECK(ctx != NULL, npu_sr_mtk_last_error());
+    CHECK(strcmp(npu_sr_mtk_backend_name(ctx), "MediaTek Neuron") == 0, "expected Neuron backend with fallbacks");
+    CHECK(g_ahb_live == 1, "expected 1 live AHardwareBuffer after GPU-usage retry");
+    npu_sr_mtk_free(ctx);
+    CHECK(g_ahb_live == 0, "AHardwareBuffer leaked after fallback free");
+
     puts("PASS");
     return 0;
 }

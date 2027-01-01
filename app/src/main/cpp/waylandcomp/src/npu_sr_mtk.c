@@ -65,6 +65,14 @@ typedef struct {
     const float *scales;
 } mtk_symm_per_channel_quant_params;
 
+typedef struct {
+    uint32_t channelDim;
+    uint32_t scaleCount;
+    const float *scales;
+    uint32_t zeroPointCount;
+    const int32_t *zeroPoints;
+} mtk_per_channel_quant_params;
+
 struct mtk_api {
     int loaded;
     int is_neuron;
@@ -75,6 +83,7 @@ struct mtk_api {
     int (*model_add_operand)(void *model, const mtk_operand_type *type);
     int (*model_set_operand_value)(void *model, int32_t index, const void *buffer, size_t length);
     int (*model_set_symm_per_channel)(void *model, int32_t index, const mtk_symm_per_channel_quant_params *params);
+    int (*model_set_per_channel)(void *model, int32_t index, const mtk_per_channel_quant_params *params);
     int (*model_add_operation)(void *model, int32_t type, uint32_t in_count, const uint32_t *ins,
                                uint32_t out_count, const uint32_t *outs);
     int (*model_identify_io)(void *model, uint32_t in_count, const uint32_t *ins,
@@ -196,10 +205,13 @@ static int is_mtk_nnapi_accelerator(const char *name, int32_t type) {
            str_contains_ci(name, "apu");
 }
 
-#define LOAD_REQ(lib, dst, sym)                 \
+#define LOAD_REQ(lib, dst, sym, missing_out)    \
     do {                                        \
         *(void **)(&(dst)) = dlsym((lib), sym); \
-        if (!(dst)) return 0;                   \
+        if (!(dst)) {                           \
+            if (missing_out) *(missing_out) = sym; \
+            return 0;                           \
+        }                                       \
     } while (0)
 
 #define LOAD_OPT(lib, dst, sym)                 \
@@ -207,60 +219,61 @@ static int is_mtk_nnapi_accelerator(const char *name, int32_t type) {
         *(void **)(&(dst)) = dlsym((lib), sym); \
     } while (0)
 
-static int bind_neuron_symbols(void *lib, struct mtk_api *api) {
-    LOAD_REQ(lib, api->model_create, "NeuronModel_create");
-    LOAD_REQ(lib, api->model_free, "NeuronModel_free");
-    LOAD_REQ(lib, api->model_add_operand, "NeuronModel_addOperand");
-    LOAD_REQ(lib, api->model_set_operand_value, "NeuronModel_setOperandValue");
-    LOAD_REQ(lib, api->model_set_symm_per_channel, "NeuronModel_setOperandSymmPerChannelQuantParams");
-    LOAD_REQ(lib, api->model_add_operation, "NeuronModel_addOperation");
-    LOAD_REQ(lib, api->model_identify_io, "NeuronModel_identifyInputsAndOutputs");
-    LOAD_REQ(lib, api->model_finish, "NeuronModel_finish");
-    LOAD_REQ(lib, api->compilation_create, "NeuronCompilation_create");
-    LOAD_REQ(lib, api->compilation_free, "NeuronCompilation_free");
+static int bind_neuron_symbols(void *lib, struct mtk_api *api, const char **missing) {
+    LOAD_REQ(lib, api->model_create, "NeuronModel_create", missing);
+    LOAD_REQ(lib, api->model_free, "NeuronModel_free", missing);
+    LOAD_REQ(lib, api->model_add_operand, "NeuronModel_addOperand", missing);
+    LOAD_REQ(lib, api->model_set_operand_value, "NeuronModel_setOperandValue", missing);
+    LOAD_REQ(lib, api->model_set_symm_per_channel, "NeuronModel_setOperandSymmPerChannelQuantParams", missing);
+    LOAD_OPT(lib, api->model_set_per_channel, "NeuronModel_setOperandPerChannelQuantParams");
+    LOAD_REQ(lib, api->model_add_operation, "NeuronModel_addOperation", missing);
+    LOAD_REQ(lib, api->model_identify_io, "NeuronModel_identifyInputsAndOutputs", missing);
+    LOAD_REQ(lib, api->model_finish, "NeuronModel_finish", missing);
+    LOAD_REQ(lib, api->compilation_create, "NeuronCompilation_create", missing);
+    LOAD_REQ(lib, api->compilation_free, "NeuronCompilation_free", missing);
     LOAD_OPT(lib, api->compilation_set_preference, "NeuronCompilation_setPreference");
     LOAD_OPT(lib, api->compilation_set_priority, "NeuronCompilation_setPriority");
     LOAD_OPT(lib, api->compilation_set_caching, "NeuronCompilation_setCaching");
-    LOAD_REQ(lib, api->compilation_finish, "NeuronCompilation_finish");
-    LOAD_REQ(lib, api->memory_create_from_ahwb, "NeuronMemory_createFromAHardwareBuffer");
-    LOAD_REQ(lib, api->memory_free, "NeuronMemory_free");
-    LOAD_REQ(lib, api->execution_create, "NeuronExecution_create");
-    LOAD_REQ(lib, api->execution_free, "NeuronExecution_free");
-    LOAD_REQ(lib, api->execution_set_input_from_memory, "NeuronExecution_setInputFromMemory");
-    LOAD_REQ(lib, api->execution_set_output_from_memory, "NeuronExecution_setOutputFromMemory");
-    LOAD_REQ(lib, api->execution_compute, "NeuronExecution_compute");
+    LOAD_REQ(lib, api->compilation_finish, "NeuronCompilation_finish", missing);
+    LOAD_REQ(lib, api->memory_create_from_ahwb, "NeuronMemory_createFromAHardwareBuffer", missing);
+    LOAD_REQ(lib, api->memory_free, "NeuronMemory_free", missing);
+    LOAD_REQ(lib, api->execution_create, "NeuronExecution_create", missing);
+    LOAD_REQ(lib, api->execution_free, "NeuronExecution_free", missing);
+    LOAD_REQ(lib, api->execution_set_input_from_memory, "NeuronExecution_setInputFromMemory", missing);
+    LOAD_REQ(lib, api->execution_set_output_from_memory, "NeuronExecution_setOutputFromMemory", missing);
+    LOAD_REQ(lib, api->execution_compute, "NeuronExecution_compute", missing);
     return 1;
 }
 
-static int bind_nnapi_symbols(void *lib, struct mtk_api *api) {
-    LOAD_REQ(lib, api->model_create, "ANeuralNetworksModel_create");
-    LOAD_REQ(lib, api->model_free, "ANeuralNetworksModel_free");
-    LOAD_REQ(lib, api->model_add_operand, "ANeuralNetworksModel_addOperand");
-    LOAD_REQ(lib, api->model_set_operand_value, "ANeuralNetworksModel_setOperandValue");
-    LOAD_REQ(lib, api->model_set_symm_per_channel, "ANeuralNetworksModel_setOperandSymmPerChannelQuantParams");
-    LOAD_REQ(lib, api->model_add_operation, "ANeuralNetworksModel_addOperation");
-    LOAD_REQ(lib, api->model_identify_io, "ANeuralNetworksModel_identifyInputsAndOutputs");
-    LOAD_REQ(lib, api->model_finish, "ANeuralNetworksModel_finish");
-    LOAD_REQ(lib, api->compilation_create_for_devices, "ANeuralNetworksCompilation_createForDevices");
-    LOAD_REQ(lib, api->compilation_free, "ANeuralNetworksCompilation_free");
+static int bind_nnapi_symbols(void *lib, struct mtk_api *api, const char **missing) {
+    LOAD_REQ(lib, api->model_create, "ANeuralNetworksModel_create", missing);
+    LOAD_REQ(lib, api->model_free, "ANeuralNetworksModel_free", missing);
+    LOAD_REQ(lib, api->model_add_operand, "ANeuralNetworksModel_addOperand", missing);
+    LOAD_REQ(lib, api->model_set_operand_value, "ANeuralNetworksModel_setOperandValue", missing);
+    LOAD_REQ(lib, api->model_set_symm_per_channel, "ANeuralNetworksModel_setOperandSymmPerChannelQuantParams", missing);
+    LOAD_REQ(lib, api->model_add_operation, "ANeuralNetworksModel_addOperation", missing);
+    LOAD_REQ(lib, api->model_identify_io, "ANeuralNetworksModel_identifyInputsAndOutputs", missing);
+    LOAD_REQ(lib, api->model_finish, "ANeuralNetworksModel_finish", missing);
+    LOAD_REQ(lib, api->compilation_create_for_devices, "ANeuralNetworksCompilation_createForDevices", missing);
+    LOAD_REQ(lib, api->compilation_free, "ANeuralNetworksCompilation_free", missing);
     LOAD_OPT(lib, api->compilation_set_preference, "ANeuralNetworksCompilation_setPreference");
     LOAD_OPT(lib, api->compilation_set_priority, "ANeuralNetworksCompilation_setPriority");
     LOAD_OPT(lib, api->compilation_set_caching, "ANeuralNetworksCompilation_setCaching");
-    LOAD_REQ(lib, api->compilation_finish, "ANeuralNetworksCompilation_finish");
-    LOAD_REQ(lib, api->memory_create_from_ahwb, "ANeuralNetworksMemory_createFromAHardwareBuffer");
-    LOAD_REQ(lib, api->memory_free, "ANeuralNetworksMemory_free");
-    LOAD_REQ(lib, api->execution_create, "ANeuralNetworksExecution_create");
-    LOAD_REQ(lib, api->execution_free, "ANeuralNetworksExecution_free");
-    LOAD_REQ(lib, api->execution_set_input_from_memory, "ANeuralNetworksExecution_setInputFromMemory");
-    LOAD_REQ(lib, api->execution_set_output_from_memory, "ANeuralNetworksExecution_setOutputFromMemory");
-    LOAD_REQ(lib, api->execution_compute, "ANeuralNetworksExecution_compute");
+    LOAD_REQ(lib, api->compilation_finish, "ANeuralNetworksCompilation_finish", missing);
+    LOAD_REQ(lib, api->memory_create_from_ahwb, "ANeuralNetworksMemory_createFromAHardwareBuffer", missing);
+    LOAD_REQ(lib, api->memory_free, "ANeuralNetworksMemory_free", missing);
+    LOAD_REQ(lib, api->execution_create, "ANeuralNetworksExecution_create", missing);
+    LOAD_REQ(lib, api->execution_free, "ANeuralNetworksExecution_free", missing);
+    LOAD_REQ(lib, api->execution_set_input_from_memory, "ANeuralNetworksExecution_setInputFromMemory", missing);
+    LOAD_REQ(lib, api->execution_set_output_from_memory, "ANeuralNetworksExecution_setOutputFromMemory", missing);
+    LOAD_REQ(lib, api->execution_compute, "ANeuralNetworksExecution_compute", missing);
     LOAD_OPT(lib, api->burst_create, "ANeuralNetworksBurst_create");
     LOAD_OPT(lib, api->burst_free, "ANeuralNetworksBurst_free");
     LOAD_OPT(lib, api->execution_burst_compute, "ANeuralNetworksExecution_burstCompute");
-    LOAD_REQ(lib, api->get_device_count, "ANeuralNetworks_getDeviceCount");
-    LOAD_REQ(lib, api->get_device, "ANeuralNetworks_getDevice");
-    LOAD_REQ(lib, api->device_get_name, "ANeuralNetworksDevice_getName");
-    LOAD_REQ(lib, api->device_get_type, "ANeuralNetworksDevice_getType");
+    LOAD_REQ(lib, api->get_device_count, "ANeuralNetworks_getDeviceCount", missing);
+    LOAD_REQ(lib, api->get_device, "ANeuralNetworks_getDevice", missing);
+    LOAD_REQ(lib, api->device_get_name, "ANeuralNetworksDevice_getName", missing);
+    LOAD_REQ(lib, api->device_get_type, "ANeuralNetworksDevice_getType", missing);
     return 1;
 }
 
@@ -284,7 +297,8 @@ static void load_neuron_locked(void) {
         void *lib = dlopen(candidates[i], RTLD_NOW | RTLD_LOCAL);
         if (!lib) continue;
         struct mtk_api api = {0};
-        if (bind_neuron_symbols(lib, &api)) {
+        const char *missing = NULL;
+        if (bind_neuron_symbols(lib, &api, &missing)) {
             api.loaded = 1;
             api.is_neuron = 1;
             api.name = "MediaTek Neuron";
@@ -293,6 +307,8 @@ static void load_neuron_locked(void) {
             if (droiddeck_log) droiddeck_log("effects", "NPU upscaler: loaded %s", candidates[i]);
             return;
         }
+        if (droiddeck_log)
+            droiddeck_log("effects", "NPU upscaler: %s missing symbol %s", candidates[i], missing ? missing : "?");
         dlclose(lib);
     }
 }
@@ -307,7 +323,10 @@ static void load_nnapi_locked(void) {
 #endif
     if (!lib) return;
     struct mtk_api api = {0};
-    if (!bind_nnapi_symbols(lib, &api)) {
+    const char *missing = NULL;
+    if (!bind_nnapi_symbols(lib, &api, &missing)) {
+        if (droiddeck_log)
+            droiddeck_log("effects", "NPU upscaler: NNAPI missing symbol %s", missing ? missing : "?");
         dlclose(lib);
         return;
     }
@@ -406,19 +425,17 @@ static int add_scalar_i32(const struct mtk_api *api, void *model, int32_t value,
     return MTK_NO_ERROR;
 }
 
-static AHardwareBuffer *alloc_shared_blob(uint64_t total_bytes) {
+static AHardwareBuffer *alloc_shared_blob(uint64_t total_bytes, int gpu_usage) {
     AHardwareBuffer_Desc desc;
     memset(&desc, 0, sizeof desc);
     desc.width = (uint32_t)total_bytes;
     desc.height = 1;
     desc.layers = 1;
     desc.format = AHARDWAREBUFFER_FORMAT_BLOB;
-    desc.usage = AHARDWAREBUFFER_USAGE_CPU_READ_OFTEN | AHARDWAREBUFFER_USAGE_CPU_WRITE_OFTEN | AHB_USAGE_GPU_DATA_BUFFER;
+    desc.usage = AHARDWAREBUFFER_USAGE_CPU_READ_OFTEN | AHARDWAREBUFFER_USAGE_CPU_WRITE_OFTEN |
+                 (gpu_usage ? AHB_USAGE_GPU_DATA_BUFFER : 0ULL);
     AHardwareBuffer *ahb = NULL;
-    if (AHardwareBuffer_allocate(&desc, &ahb) != 0 || !ahb) {
-        desc.usage = AHARDWAREBUFFER_USAGE_CPU_READ_OFTEN | AHARDWAREBUFFER_USAGE_CPU_WRITE_OFTEN;
-        if (AHardwareBuffer_allocate(&desc, &ahb) != 0) ahb = NULL;
-    }
+    if (AHardwareBuffer_allocate(&desc, &ahb) != 0) ahb = NULL;
     return ahb;
 }
 
@@ -496,7 +513,22 @@ static npu_sr_mtk *build_with_api(const struct mtk_api *api, const void *nnapi_d
             .scaleCount = out_c,
             .scales = l->scales,
         };
-        if ((rc = api->model_set_symm_per_channel(ctx->model, (int32_t)w_op, &qp)) != MTK_NO_ERROR ||
+        rc = api->model_set_symm_per_channel(ctx->model, (int32_t)w_op, &qp);
+        if (rc != MTK_NO_ERROR && api->model_set_per_channel) {
+            int32_t *zps = calloc(out_c, sizeof(int32_t));
+            if (zps) {
+                const mtk_per_channel_quant_params gqp = {
+                    .channelDim = 0,
+                    .scaleCount = out_c,
+                    .scales = l->scales,
+                    .zeroPointCount = out_c,
+                    .zeroPoints = zps,
+                };
+                rc = api->model_set_per_channel(ctx->model, (int32_t)w_op, &gqp);
+                free(zps);
+            }
+        }
+        if (rc != MTK_NO_ERROR ||
             (rc = api->model_set_operand_value(ctx->model, (int32_t)w_op, ctx->weights[i], w_bytes)) != MTK_NO_ERROR) {
             set_err("%s set filter %d failed (%d)", api->name, i, rc);
             npu_sr_mtk_free(ctx);
@@ -599,16 +631,27 @@ static npu_sr_mtk *build_with_api(const struct mtk_api *api, const void *nnapi_d
     }
 
     const uint64_t total_bytes = in_size(w, h) + out_size(w, h);
-    ctx->ahb = alloc_shared_blob(total_bytes);
-    if (!ctx->ahb) {
-        set_err("%s AHardwareBuffer allocate failed", api->name);
-        npu_sr_mtk_free(ctx);
-        return NULL;
+    ctx->ahb = alloc_shared_blob(total_bytes, 1);
+    if (ctx->ahb) {
+        rc = api->memory_create_from_ahwb(ctx->ahb, &ctx->memory);
+        if (rc != MTK_NO_ERROR || !ctx->memory) {
+            AHardwareBuffer_release(ctx->ahb);
+            ctx->ahb = NULL;
+            ctx->memory = NULL;
+        }
     }
-    if ((rc = api->memory_create_from_ahwb(ctx->ahb, &ctx->memory)) != MTK_NO_ERROR || !ctx->memory) {
-        set_err("%s memory_create_from_ahwb failed (%d)", api->name, rc);
-        npu_sr_mtk_free(ctx);
-        return NULL;
+    if (!ctx->ahb) {
+        ctx->ahb = alloc_shared_blob(total_bytes, 0);
+        if (!ctx->ahb) {
+            set_err("%s AHardwareBuffer allocate failed", api->name);
+            npu_sr_mtk_free(ctx);
+            return NULL;
+        }
+        if ((rc = api->memory_create_from_ahwb(ctx->ahb, &ctx->memory)) != MTK_NO_ERROR || !ctx->memory) {
+            set_err("%s memory_create_from_ahwb failed (%d)", api->name, rc);
+            npu_sr_mtk_free(ctx);
+            return NULL;
+        }
     }
 
     if (!api->is_neuron && api->burst_create) {
@@ -634,6 +677,9 @@ npu_sr_mtk *npu_sr_mtk_init(const char *cache_dir, int w, int h) {
     if (neuron.loaded) {
         npu_sr_mtk *ctx = build_with_api(&neuron, NULL, cache_dir, w, h);
         if (ctx) return ctx;
+        if (droiddeck_log)
+            droiddeck_log("effects", "NPU upscaler: %s%s", g_err,
+                          (nnapi.loaded && nnapi_device) ? "; trying NNAPI" : "");
     }
     if (nnapi.loaded && nnapi_device) {
         npu_sr_mtk *ctx = build_with_api(&nnapi, nnapi_device, cache_dir, w, h);

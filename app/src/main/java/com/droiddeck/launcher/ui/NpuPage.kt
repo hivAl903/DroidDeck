@@ -59,9 +59,12 @@ import com.droiddeck.launcher.core.GameUpscaler
 import com.droiddeck.launcher.core.UpscalerDllScan
 import com.droiddeck.launcher.frontend.Library
 import com.droiddeck.launcher.session.GameEnvironmentStore
+import com.droiddeck.launcher.session.NpuScalingFilter
 import com.droiddeck.launcher.session.ProtonDefault
+import com.droiddeck.launcher.session.SessionPrefs
 import com.droiddeck.launcher.session.UpscaleComponent
 import com.droiddeck.launcher.session.UpscaleNpuCache
+import com.droiddeck.launcher.wayland.CompositorHost
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -391,11 +394,13 @@ private fun NpuOverview(
     onOpen: (String) -> Unit, onGames: () -> Unit,
 ) {
     val appContext = LocalContext.current.applicationContext
+    val host = rememberMenuHost()
     val colors = MaterialTheme.colorScheme
     val pal = LocalPalette.current
     val state = npu?.state ?: NpuState.NONE
     val defaultEngine = defaultUpscaleEngine(npuDefaultHere(appContext, state == NpuState.READY, state == NpuState.OFF))
     val active = games.count { choices[it.profileKey] != null }
+    var scalingFilter by remember { mutableIntStateOf(SessionPrefs.upscaler(appContext)) }
     TwoColumns(
         first = {
             SettingsGroup(stringResource(R.string.npu_this_device)) {
@@ -423,6 +428,18 @@ private fun NpuOverview(
                 Box(Modifier.fillMaxWidth().height(1.dp).background(pal.line))
                 SettingsRow(stringResource(R.string.npu_status), null) {
                     NpuStatePill(if (state == NpuState.NONE && npu?.mtkApu != null) NpuState.READY else state)
+                }
+                if (state == NpuState.NONE && npu?.mtkApu != null) {
+                    ChoiceRow(
+                        host, "npu-scaling-filter", stringResource(R.string.display_filter), scalingFilterHint(scalingFilter),
+                        SessionPrefs.upscalerChoices(appContext, saved = scalingFilter), scalingFilter,
+                        note = stringResource(R.string.display_filter_note),
+                    ) { mode ->
+                        scalingFilter = mode
+                        SessionPrefs.setUpscaler(appContext, mode)
+                        if (CompositorHost.isStarted) NpuScalingFilter.setUpscaler(appContext, mode)
+                        else NpuScalingFilter.fetch(appContext, mode)
+                    }
                 }
                 FilesRows(defaultEngine, state)
             }
