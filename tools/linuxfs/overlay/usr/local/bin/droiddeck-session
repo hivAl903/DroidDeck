@@ -392,6 +392,9 @@ dd_webhelper_layout() {
   layout="--no-zygote --in-process-gpu -AudioServiceOutOfProcess"
   if [ "$DD_VKBRIDGE_CEF_ANGLE" = vulkan ] && [ "${DD_VKBRIDGE_CEF_VULKAN:-1}" != 0 ]; then
     layout="$layout --use-gl=angle --use-angle=vulkan +Vulkan +VulkanFromANGLE +DefaultANGLEVulkan"
+  elif [ "$DD_VKBRIDGE_CEF_ANGLE" = gl ]; then
+    # Mali lacks hardware dualSrcBlend; MaliBridge approximates SRC1 with SRC0, inverting Skia blended layers.
+    layout="$layout --use-gl=angle --use-angle=gl --enable-angle-features=disableBlendFuncExtended --disable-gl-extensions=GL_EXT_blend_func_extended"
   else
     layout="$layout --use-gl=angle --use-angle=$DD_VKBRIDGE_CEF_ANGLE"
   fi
@@ -2730,6 +2733,9 @@ case $mode in
         if [ "${DD_VKBRIDGE_MALI_ARCH:-0}" -ge 12 ] 2>/dev/null; then : "${DD_VKBRIDGE_CEF_ANGLE=gl}"; fi
         : "${DD_VKBRIDGE_CEF_ANGLE=vulkan}" "${DD_VKBRIDGE_CEF_VULKAN=0}"
         _dd_cef=(-cef-force-gpu -cef-use-gl=angle -cef-use-angle="${DD_VKBRIDGE_CEF_ANGLE:-vulkan}")
+        if [ "${DD_VKBRIDGE_CEF_ANGLE:-}" = gl ] && [ -z "${MESA_EXTENSION_OVERRIDE:-}" ]; then
+          export MESA_EXTENSION_OVERRIDE="-GL_ARB_blend_func_extended -GL_EXT_blend_func_extended"
+        fi
       fi
       [ "${DD_VKBRIDGE_CEF_LOG:-0}" = 1 ] && _dd_cef+=(-cef-enable-logging=stderr -cef-v=1)
       [ -n "${DD_VKBRIDGE_CEF_EXTRA:-}" ] && read -r -a _dd_cef_extra <<<"$DD_VKBRIDGE_CEF_EXTRA" && _dd_cef+=("${_dd_cef_extra[@]}")
