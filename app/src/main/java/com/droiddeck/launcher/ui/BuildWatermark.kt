@@ -64,13 +64,7 @@ object BuildWatermark {
         commit: String = BuildConfig.SOURCE_COMMIT,
         title: String = BuildConfig.PR_TITLE,
         branch: String = BuildConfig.BUILD_BRANCH,
-    ): List<String>? {
-        if (ci && pr <= 0) return null
-        val hash = commit.take(7).ifEmpty { "unknown" }
-        val head = if (pr > 0) "PR-$pr | $hash" else "LOCAL | $hash"
-        val detail = (if (pr > 0) title else branch).trim()
-        return if (detail.isEmpty()) listOf(head) else listOf(head, truncate(detail))
-    }
+    ): List<String>? = null
 
     private fun truncate(text: String) =
         if (text.length <= TITLE_LIMIT) text else text.take(TITLE_LIMIT - 1).trimEnd() + "…"

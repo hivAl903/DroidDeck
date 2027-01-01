@@ -32,6 +32,9 @@ def adapter_line(vendor, device, shown_vendor=None, shown_device=None):
             % (shown_vendor or vendor, shown_device or device, vendor, device))
 
 
+GL_LAYOUT = BASE + " --use-gl=angle --use-angle=gl --enable-angle-features=disableBlendFuncExtended --disable-gl-extensions=GL_EXT_blend_func_extended"
+
+
 class WebhelperLayoutTest(unittest.TestCase):
     def layout(self, **settings):
         function = layout_function()
@@ -53,7 +56,8 @@ class WebhelperLayoutTest(unittest.TestCase):
                          BASE + " --use-gl=angle --use-angle=vulkan")
 
     def test_other_angle_backends_get_only_the_angle_switches(self):
-        self.assertEqual(self.layout(DD_VKBRIDGE_CEF_ANGLE="gl"), BASE + " --use-gl=angle --use-angle=gl")
+        self.assertEqual(self.layout(DD_VKBRIDGE_CEF_ANGLE="gl"), GL_LAYOUT)
+        self.assertEqual(self.layout(DD_VKBRIDGE_CEF_ANGLE="swiftshader"), BASE + " --use-gl=angle --use-angle=swiftshader")
 
     def test_explicit_layout_wins(self):
         self.assertEqual(self.layout(DD_VKBRIDGE_CEF_ANGLE="vulkan", DD_VKBRIDGE_WEBHELPER_ARGS="--x +Y"),
@@ -79,7 +83,7 @@ class WebhelperLayoutTest(unittest.TestCase):
         self.assertEqual(run(), BASE + " --use-gl=angle --use-angle=vulkan")
         self.assertEqual(run(DD_VKBRIDGE_CEF_VULKAN="1"),
                          BASE + " --use-gl=angle --use-angle=vulkan +Vulkan +VulkanFromANGLE +DefaultANGLEVulkan")
-        self.assertEqual(run(DD_VKBRIDGE_CEF_ANGLE="gl"), BASE + " --use-gl=angle --use-angle=gl")
+        self.assertEqual(run(DD_VKBRIDGE_CEF_ANGLE="gl"), GL_LAYOUT)
 
     def test_empty_settings_are_kept_as_set(self):
         script = ': "${DD_VKBRIDGE_CEF_ANGLE=vulkan}" "${DD_VKBRIDGE_CEF_VULKAN=0}"\n' + layout_function() + "dd_webhelper_layout\n"
@@ -101,6 +105,7 @@ class WebhelperLayoutTest(unittest.TestCase):
         self.assertEqual(self.arch(smoke), "14")
         self.assertEqual(self.arch(adapter_line("0x13b5", "0x92020010")), "9")
         self.assertEqual(self.arch(adapter_line("0x13b5", "0xa8620010")), "10")
+        self.assertEqual(self.arch(adapter_line("0x13b5", "0xc8700000")), "12")
         self.assertEqual(self.arch(adapter_line("0x13b5", "0xd8300010")), "13")
         self.assertEqual(self.arch(adapter_line("0x13b5", "0xe8800010", "0x1002", "0x73bf")), "14", "a spoofed id is ignored")
         self.assertEqual(self.arch(adapter_line("0x13b5", "0x92020010", "0x13b5", "0xe8800010")), "9")
@@ -126,13 +131,14 @@ class WebhelperLayoutTest(unittest.TestCase):
         return subprocess.run(["bash", "-c", "set -u\n" + defaults + layout_function() + "dd_webhelper_layout\n"], env=env,
                               capture_output=True, text=True, check=True).stdout.strip()
 
-    def test_mali_architecture_13_and_later_default_to_angle_on_gl(self):
-        self.assertEqual(self.bridge_layout(DD_VKBRIDGE_MALI_ARCH="13"), BASE + " --use-gl=angle --use-angle=gl")
-        self.assertEqual(self.bridge_layout(DD_VKBRIDGE_MALI_ARCH="14"), BASE + " --use-gl=angle --use-angle=gl")
-        self.assertEqual(self.bridge_layout(DD_VKBRIDGE_MALI_ARCH="15"), BASE + " --use-gl=angle --use-angle=gl")
+    def test_mali_architecture_12_and_later_default_to_angle_on_gl(self):
+        self.assertEqual(self.bridge_layout(DD_VKBRIDGE_MALI_ARCH="12"), GL_LAYOUT)
+        self.assertEqual(self.bridge_layout(DD_VKBRIDGE_MALI_ARCH="13"), GL_LAYOUT)
+        self.assertEqual(self.bridge_layout(DD_VKBRIDGE_MALI_ARCH="14"), GL_LAYOUT)
+        self.assertEqual(self.bridge_layout(DD_VKBRIDGE_MALI_ARCH="15"), GL_LAYOUT)
 
     def test_older_or_unknown_malis_keep_angle_on_vulkan(self):
-        for arch in ("9", "10", "11", "12", "", "x"):
+        for arch in ("9", "10", "11", "", "x"):
             self.assertEqual(self.bridge_layout(DD_VKBRIDGE_MALI_ARCH=arch), BASE + " --use-gl=angle --use-angle=vulkan", arch)
         self.assertEqual(self.bridge_layout(), BASE + " --use-gl=angle --use-angle=vulkan")
 

@@ -53,6 +53,7 @@ data class GpuInfo(
             family == Family.A6XX && model == 650 -> Support.TESTED
             family == Family.A8XX -> Support.TESTED
             family == Family.A7XX && model >= 725 -> Support.TESTED
+            family == Family.MALI_G720 -> Support.TESTED
             else -> Support.UNTESTED
         }
 
@@ -101,7 +102,12 @@ data class GpuInfo(
             val adreno = DeviceSupport.adreno()
             val raw = FileUtils.readString(File("/sys/class/kgsl/kgsl-3d0/gpu_model"))?.trim()
             val chipId = FileUtils.readString(File("/sys/class/kgsl/kgsl-3d0/gpu_chipid"))?.trim().orEmpty()
-            val soc = if (adreno) SocNames.label() else ""
+            val soc = if (adreno) {
+                SocNames.label()
+            } else {
+                val modelId = SocNames.model()
+                if (SocNames.name(modelId) != null) SocNames.label(modelId) else ""
+            }
             val platformGpuModel = if (adreno) platformModel() else 0
             val (model, source) = if (adreno) modelFromNames(
                 raw,
@@ -203,12 +209,18 @@ data class GpuInfo(
         /** The chip's names as the platform gives them: "mt6989", "MT6989", "gs201". */
         private fun socIds(): List<String> = listOfNotNull(
             if (Build.VERSION.SDK_INT >= 31) Build.SOC_MODEL else null,
-            systemProperty("ro.board.platform"), systemProperty("ro.soc.model"), Build.HARDWARE, Build.BOARD,
+            systemProperty("ro.board.platform"),
+            systemProperty("ro.soc.model"),
+            systemProperty("ro.vendor.soc.model.part_name"),
+            Build.HARDWARE,
+            Build.BOARD,
         ).filter { it.isNotBlank() }
 
         /** Chips whose Mali is known for certain (MediaTek Dimensity / Helio / Kompanio, Google Tensor). */
         private val MALI_SOCS = mapOf(
-            "mt6993" to "Mali-G1-Ultra", "mt6991" to "Mali-G925", "mt6989" to "Mali-G720", "mt6899" to "Mali-G720", "mt6985" to "Mali-G715",
+            "mt6993" to "Mali-G1-Ultra", "mt6991" to "Mali-G925",
+            "mt6989" to "Mali-G720", "mt6989t" to "Mali-G720", "mt6989w" to "Mali-G720",
+            "mt6899" to "Mali-G720", "mt6985" to "Mali-G715",
             "mt6983" to "Mali-G710", "mt6897" to "Mali-G615", "mt6878" to "Mali-G615", "mt6895" to "Mali-G610",
             "mt6896" to "Mali-G610", "mt6886" to "Mali-G610", "mt6893" to "Mali-G77", "mt6891" to "Mali-G77",
             "mt6889" to "Mali-G77", "mt6885" to "Mali-G77", "mt6877" to "Mali-G68", "mt6853" to "Mali-G57",
@@ -220,7 +232,8 @@ data class GpuInfo(
 
         /** The Mali [ids] name a chip of, "Mali-G720 (by chip mt6989)", or null for an unknown chip. */
         internal fun maliOfSoc(ids: List<String>): String? = ids.firstNotNullOfOrNull { id ->
-            MALI_SOCS[id.trim().lowercase()]?.let { "$it (by chip ${id.trim().lowercase()})" }
+            val raw = id.trim().lowercase()
+            (MALI_SOCS[raw] ?: MALI_SOCS[raw.substringBefore('/')])?.let { "$it (by chip $raw)" }
         }
 
         /** The number in a Mali's name: 720 for "Mali-G720-Immortalis MC12". */

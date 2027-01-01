@@ -61,6 +61,11 @@ class GpuDetectionTest {
         assertEquals(Support.TESTED, info(true, 850).support)
         assertEquals(Support.UNSUPPORTED, info(false, 0).support)
         assertEquals(Support.UNSUPPORTED, info(false, 830).support)
+        val g720 = GpuInfo("Mali-G720-Immortalis MC12", 0, Family.MALI_G720, "Dimensity 9300+ (MT6989T)", false)
+        assertEquals(Support.TESTED, g720.support)
+        assertEquals("Supported", g720.supportText)
+        assertEquals(Support.UNTESTED, GpuInfo("Mali-G615 MC6", 0, Family.MALI_G615, "", false).support)
+        assertEquals(Support.UNTESTED, GpuInfo("Mali-G925", 0, Family.MALI_LATEST, "", false).support)
     }
 
     @Test fun adreno722IsSupportedOnlyOnTheRetroidPocketDuo() {

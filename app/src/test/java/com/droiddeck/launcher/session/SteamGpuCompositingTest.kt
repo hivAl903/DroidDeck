@@ -111,4 +111,12 @@ class SteamGpuCompositingTest {
         assertFalse(SessionPrefs.systemDriverSteamPath(bridge = true, venus = false, linuxDriverId = ""))
         assertFalse(SessionPrefs.systemDriverSteamPath(bridge = false, venus = true, linuxDriverId = ""))
     }
+
+    @Test fun maliG715AndG720AllowSteamGpuCompositingWhileG615StaysExcluded() {
+        assertTrue(SessionPrefs.maliGpuCompositingAllowed("Mali-G715"))
+        assertTrue(SessionPrefs.maliGpuCompositingAllowed("Mali-G720-Immortalis MC12"))
+        assertTrue(SessionPrefs.maliGpuCompositingAllowed("Mali-G720 (by chip mt6989t)"))
+        assertFalse(SessionPrefs.maliGpuCompositingAllowed("Mali-G615 MC6"))
+        assertFalse(SessionPrefs.maliGpuCompositingAllowed("Mali-G925-Immortalis MC12"))
+    }
 }

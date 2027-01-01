@@ -592,7 +592,11 @@ public final class LinuxRuntime {
         if (known != null) return known;
         java.util.Map<String, File> byType = new java.util.HashMap<>();
         File[] zones = new File("/sys/class/thermal").listFiles((dir, n) -> n.startsWith("thermal_zone"));
-        if (zones == null) return java.util.Collections.emptySortedMap();
+        if (zones == null) {
+            java.util.SortedMap<String, File> empty = java.util.Collections.emptySortedMap();
+            thermalZoneTypes = empty;
+            return empty;
+        }
         boolean complete = true;
         for (File zone : zones) {
             try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader(new File(zone, "type")))) {

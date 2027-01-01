@@ -1535,10 +1535,13 @@ object SessionPrefs {
 
     fun steamGpuCompositingAllowed(): Boolean =
         !com.droiddeck.launcher.core.DeviceSupport.adreno() && (!com.droiddeck.launcher.core.DeviceSupport.mali() ||
-            com.droiddeck.launcher.gpu.GpuInfo.maliNumber(com.droiddeck.launcher.gpu.GpuInfo.detect().name) in MALI_GPU_COMPOSITING)
+            maliGpuCompositingAllowed(com.droiddeck.launcher.gpu.GpuInfo.detect().name))
+
+    internal fun maliGpuCompositingAllowed(gpuName: String): Boolean =
+        com.droiddeck.launcher.gpu.GpuInfo.maliNumber(gpuName) in MALI_GPU_COMPOSITING
 
     /** Mali GPUs checked with PanVK GPU web compositing; keep the G615 excluded. */
-    private val MALI_GPU_COMPOSITING = setOf(715)
+    private val MALI_GPU_COMPOSITING = setOf(715, 720)
 
     fun setSteamGpuCompositing(context: Context, on: Boolean) {
         prefs(context).edit().putBoolean("steamGpuCompositing", on && steamGpuCompositingAllowed()).apply()
@@ -2261,7 +2264,7 @@ object SessionPrefs {
         upscalerChoices.filter { npu || it.first != UPSCALER_NPU || saved == UPSCALER_NPU }
 
     fun upscalerChoices(context: Context, saved: Int?): List<Pair<Int, String>> =
-        offeredUpscalers(npu = UpscaleComponent.npu() != null, saved).map { (mode, label) -> mode to (upscalerLabels[mode]?.let(context::getString) ?: label) }
+        offeredUpscalers(npu = UpscaleComponent.scalingFilterNpu() != null, saved).map { (mode, label) -> mode to (upscalerLabels[mode]?.let(context::getString) ?: label) }
 
     fun canonicalUpscaler(mode: Int): Int = when (mode) {
         1 -> 0

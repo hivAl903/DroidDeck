@@ -57,4 +57,21 @@ class SocNamesTest {
         assertEquals("Moorechip CQ1234X", SocNames.plainName("CQ1234X", "Moorechip"))
         assertEquals("CQ1234X", SocNames.plainName("CQ1234X", ""))
     }
+
+    @Test fun dimensity9300And9300PlusModelsAndSuffixesAreNamed() {
+        assertEquals("MT6989W/TCZA", SocNames.model(props("ro.vendor.soc.model.part_name" to "MT6989W/TCZA")))
+        assertEquals("Dimensity 9300/9300+", SocNames.name("MT6989", "mt6989"))
+        assertEquals("Dimensity 9300/9300+", SocNames.name("Mediatek MT6989", "mt6989"))
+        assertEquals("Dimensity 9300+", SocNames.name("MediaTek MT6989T", "mt6989"))
+        assertEquals("Dimensity 9300/9300+", SocNames.name("MT6989W", "mt6989"))
+        assertEquals("Dimensity 9300/9300+", SocNames.name("MT6989W/CZA", "mt6989"))
+        assertEquals("Dimensity 9300+", SocNames.name("MT6989T", "mt6989"))
+        assertEquals("Dimensity 9300+", SocNames.name("MT6989T/CZA", "mt6989"))
+        assertEquals("Dimensity 9300+", SocNames.name("MT6989W/TCZA", "mt6989"))
+        assertEquals("Dimensity 9300+ (MT6989W/TCZA)", SocNames.label("MT6989W/TCZA", "mt6989"))
+        assertEquals("Dimensity 9300+ (MT6989T)", SocNames.plainName("MT6989T", "Mediatek"))
+        assertEquals("Dimensity 9300/9300+ (MT6989W/CZA)", SocNames.plainName("MT6989W/CZA", "Mediatek"))
+        assertEquals("Dimensity 9300/9300+ family", SocNames.name("", "mt6989"))
+        assertEquals("Dimensity 9300/9300+ family", SocNames.name("MT6989X", "mt6989"))
+    }
 }

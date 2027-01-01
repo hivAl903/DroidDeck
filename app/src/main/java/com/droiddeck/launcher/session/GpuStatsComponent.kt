@@ -448,10 +448,15 @@ class GpuStatsComponent(
             val sources = mutableListOf(
                 "$KGSL/clock_mhz", "$KGSL/gpu_clock", "$KGSL/gpuclk", "$KGSL/devfreq/cur_freq", "$QCOM_GPU/gpu_clock",
                 MALI_CLOCK,
+                "/sys/class/misc/mali0/device/clock",
+                "/sys/kernel/ged/hal/current_freqency",
+                "/sys/kernel/ged/hal/current_frequency",
             )
             DEVFREQ_NODES.forEach { sources.add("/sys/class/devfreq/$it/cur_freq") }
             File("/sys/class/devfreq").list()?.sorted()?.forEach { node ->
-                if (node.contains("kgsl") || node.contains("gpu")) sources.add("/sys/class/devfreq/$node/cur_freq")
+                if (node.contains("kgsl", ignoreCase = true) || node.contains("gpu", ignoreCase = true) || node.contains("mali", ignoreCase = true)) {
+                    sources.add("/sys/class/devfreq/$node/cur_freq")
+                }
             }
             return sources.distinct()
         }

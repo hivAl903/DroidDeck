@@ -104,6 +104,13 @@
         <uses-native-library android:name="libQnnHtp.so" android:required="false" />
         <uses-native-library android:name="libQnnHtpPrepare.so" android:required="false" />
         <uses-native-library android:name="libQnnSystem.so" android:required="false" />
+        <uses-native-library android:name="libneuronusdk_adapter.mtk.so" android:required="false" />
+        <uses-native-library android:name="libneuronusdk_adapter.8.mtk.so" android:required="false" />
+        <uses-native-library android:name="libneuronusdk_adapter.9.mtk.so" android:required="false" />
+        <uses-native-library android:name="libneuronusdk_adapter.10.mtk.so" android:required="false" />
+        <uses-native-library android:name="libneuron_adapter_mgvi.so" android:required="false" />
+        <uses-native-library android:name="libneuron_adapter.so" android:required="false" />
+        <uses-native-library android:name="libneuron_sys_util.mtk.so" android:required="false" />
         <service android:name=".HexenService" android:exported="false" android:process=":hexen" />
         <service android:name=".NssService" android:exported="false" android:process=":armnss" />
         <service android:name=".HexenCompiler" android:exported="false" android:process=":hexenbuild" />

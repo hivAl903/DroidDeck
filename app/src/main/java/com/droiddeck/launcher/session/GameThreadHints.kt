@@ -31,7 +31,7 @@ object GameThreadHints {
     private const val MIN_PACED_FPS = 59.0
     private const val MIN_MEASURED_FPS = 10.0
 
-    private val SOCS = setOf("CQ8725S", "SM8750", "SM8750P", "SM8550", "QCS8550")
+    private val SOCS = setOf("CQ8725S", "SM8750", "SM8750P", "SM8550", "QCS8550", "MT6989", "MT6989T", "MT6989W")
 
     internal data class Timing(val targetNs: Long, val actualNs: Long)
 
@@ -126,7 +126,7 @@ object GameThreadHints {
         }
     }
 
-    internal fun supported(soc: String): Boolean = SocNames.normalizedModel(soc) in SOCS
+    internal fun supported(soc: String): Boolean = SocNames.normalizedModel(soc).substringBefore('/') in SOCS
 
     internal fun holdsPace(fps: Double, refreshHz: Double, limit: Int = 0): Boolean {
         if (fps < MIN_MEASURED_FPS || refreshHz <= 0) return false
